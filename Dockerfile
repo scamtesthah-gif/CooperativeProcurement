@@ -1,0 +1,28 @@
+FROM mcr.microsoft.com/dotnet/sdk:8.0 AS build
+WORKDIR /src
+
+COPY ["CooperativeProcurement.WebAPI/CooperativeProcurement.WebAPI.csproj", "CooperativeProcurement.WebAPI/"]
+COPY ["CooperativeProcurement.Core/CooperativeProcurement.Core.csproj", "CooperativeProcurement.Core/"]
+COPY ["CooperativeProcurement.Infrastructure/CooperativeProcurement.Infrastructure.csproj", "CooperativeProcurement.Infrastructure/"]
+
+RUN dotnet restore "CooperativeProcurement.WebAPI/CooperativeProcurement.WebAPI.csproj"
+
+COPY . .
+
+WORKDIR "/src/CooperativeProcurement.WebAPI"
+RUN dotnet build "CooperativeProcurement.WebAPI.csproj" -c Release -o /app/build /p:TreatWarningsAsErrors=false /p:CodeAnalysisTreatWarningsAsErrors=false
+
+FROM build AS publish
+RUN dotnet publish "CooperativeProcurement.WebAPI.csproj" -c Release -o /app/publish /p:UseAppHost=false /p:TreatWarningsAsErrors=false /p:CodeAnalysisTreatWarningsAsErrors=false
+
+FROM mcr.microsoft.com/dotnet/aspnet:8.0 AS runtime
+WORKDIR /app
+EXPOSE 80
+EXPOSE 443
+
+ENV ASPNETCORE_URLS=http://+:80
+ENV ASPNETCORE_ENVIRONMENT=Development
+
+COPY --from=publish /app/publish .
+
+ENTRYPOINT ["dotnet", "CooperativeProcurement.WebAPI.dll"]
